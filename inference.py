@@ -1,6 +1,11 @@
+import os
+# Workaround: allow duplicate OpenMP runtime to avoid libiomp5md.dll initialization error on Windows.
+# Unsafe but prevents the program from aborting; prefer fixing duplicate runtimes for production use.
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 import librosa
 import torch
-import os
+
 import argparse
 
 from transformers import Wav2Vec2Processor, Wav2Vec2ForCTC

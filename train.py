@@ -1,9 +1,13 @@
+import os
+# Workaround: avoid abort caused by multiple OpenMP runtimes (libiomp5md.dll) on Windows.
+# Unsafe but practical short-term fix: allow duplicate OpenMP runtimes so the program doesn't abort.
+# Prefer resolving duplicate runtimes permanently (see README Troubleshooting section).
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 import argparse
 import json
 import torch
 import torch.multiprocessing as mp
 import torch.distributed as dist
-import os
 import toml
 import warnings
 import datetime

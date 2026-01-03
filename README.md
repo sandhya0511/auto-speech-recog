@@ -95,6 +95,41 @@ python inference.py \
     -s huggingface-hub
 ```
 
+<a name = "api" ></a>
+### API Server (FastAPI)
+This repo includes a small FastAPI server (`api_server.py`) that loads the Wav2Vec2 processor and model at startup and exposes a `/transcribe` POST endpoint which accepts an audio file and returns the transcription.
+
+Run the server (from repo root):
+```bash
+# start with uvicorn
+uvicorn api_server:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Simple curl example (Linux/macOS):
+```bash
+curl -X POST "http://127.0.0.1:8000/transcribe" -F "file=@/path/to/audio.wav"
+```
+
+PowerShell example:
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:8000/transcribe -Method Post -InFile C:\path\to\audio.wav -ContentType "multipart/form-data"
+```
+
+Python test client (included): `scripts/test_transcribe.py` — run it like:
+```bash
+python scripts/test_transcribe.py --file /path/to/audio.wav
+```
+
+Environment vars used by `api_server.py`:
+- `HUGGINGFACE_FOLDER` (default: `huggingface-hub`) — local folder with processor/model files
+- `MODEL_PATH` (optional) — path to a `.tar` checkpoint with a `model` state_dict
+- `DEVICE` (optional) — device for inference, e.g., `cpu` or `cuda:0`
+
+Notes:
+- The server reads the uploaded audio, resamples to 16kHz if needed, and runs inference.
+- For large-scale production deployments, prefer batching, GPU hosting, and removing the temporary OpenMP workaround in favor of resolving duplicate runtimes.
+
+
 
 <a name = "logs" ></a>
 ### Logs and Visualization
@@ -107,6 +142,48 @@ tensorboard --logdir ~/saved/<project_name>
 tensorboard --logdir ~/saved/<project_name> --port 8080
 ```
 ![tensorboard](examples/images/tensorboard.jpeg)
+
+---
+
+### Troubleshooting: OpenMP runtime (libiomp5md.dll) on Windows ⚠️
+If you see an error like:
+
+```
+OMP: Error #15: Initializing libiomp5md.dll, but found libiomp5md.dll already initialized.
+```
+
+This means multiple OpenMP runtimes were loaded into the process (common on Windows). Recommended fixes (preferred order):
+
+1. Prefer a single OpenMP runtime:
+   - Make sure you install packages from the same provider (avoid mixing Intel-distributed builds and other builds).
+   - Remove/rename duplicate `libiomp5md.dll` from your PATH if safe to do so.
+   - Reinstall conflicting packages from a single channel (e.g., use conda-forge consistently or pip-only wheels).
+
+2. Use single-threaded OpenMP as a mitigation (may reduce performance):
+   - Set `OMP_NUM_THREADS=1` in your environment or before launching Python.
+
+3. Unsafe quick workaround (not recommended for production):
+   - Allow duplicate OpenMP runtimes by setting the environment variable:
+
+PowerShell:
+```
+$env:KMP_DUPLICATE_LIB_OK = "TRUE"
+```
+
+CMD:
+```
+set KMP_DUPLICATE_LIB_OK=TRUE
+```
+
+Or set it at the top of your Python script before any heavy imports:
+```python
+import os
+os.environ['KMP_DUPLICATE_LIB_OK'] = 'TRUE'
+```
+
+This project adds a short-term guard in the main scripts to avoid aborting on Windows; however, you should prefer removing duplicate OpenMP runtimes for a robust solution. If you need help diagnosing which library supplies `libiomp5md.dll`, run a script to inspect loaded DLLs or check entries in your PATH.
+
+---
 
 <a name = "citation" ></a>
 ### Citation 
